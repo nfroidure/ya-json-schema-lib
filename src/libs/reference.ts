@@ -1,0 +1,162 @@
+import { fail, failWith, ok, type Result } from 'zresult';
+import {
+  type JsonSchemaReference,
+  type ParsedJsonSchemaReference,
+} from './types.js';
+import { equal, resolve } from 'fast-uri';
+import { YError } from 'yerror';
+import { type JsonValue } from 'type-fest';
+import { get } from 'ya-json-pointer';
+import { fragmentIsPointer } from './fragment.js';
+
+export function parseReference(
+  ref: JsonSchemaReference,
+  baseURI: string,
+): Result<ParsedJsonSchemaReference, YError<'E_BAD_REF_URI'>> {
+  try {
+    const parts = ref.split('#');
+    const uri = parts[0] ?? '';
+    const fragment = decodeURIComponent(parts.slice(1).join('#') ?? '');
+    const absoluteURI = resolve(baseURI, uri);
+
+    return ok({ uri: absoluteURI, fragment });
+  } catch (err) {
+    return failWith(YError.wrap(err as Error, 'E_BAD_REF_URI', [ref]));
+  }
+}
+
+export function stringifyReference(
+  parsedRef: ParsedJsonSchemaReference,
+): JsonSchemaReference {
+  return `${parsedRef.uri}#${encodeURIComponent(parsedRef.fragment)}`;
+}
+
+export function normalizeReference(ref: JsonSchemaReference, baseURI: string) {
+  const result = parseReference(ref, baseURI);
+
+  if (!result.ok) {
+    return result;
+  }
+
+  return stringifyReference(result.value);
+}
+
+/** Collect all really used references in a JSON
+ * using references */
+export async function collectUsedReferences(
+  options: {
+    baseURI: string;
+  } = { baseURI: 'urn:unknown' },
+  root: JsonValue,
+  node: JsonValue = root,
+  usedReferences: string[] = [],
+): Promise<
+  Result<
+    JsonSchemaReference[],
+    | YError<'E_BAD_REF_URI'>
+    | YError<'E_UNSUPPORTED_FRAGMENT'>
+    | YError<'E_UNSUPPORTED_EXTERNAL_REF'>
+    | YError<'E_JSON_POINTER_BAD_TOKEN'>
+    | YError<'E_JSON_POINTER_INVALID'>
+    | YError<'E_JSON_POINTER_QUERY_FAILURE'>
+  >
+> {
+  if (
+    typeof node === 'boolean' ||
+    typeof node === 'string' ||
+    typeof node === 'number'
+  ) {
+    return ok(usedReferences);
+  }
+
+  if (node instanceof Array) {
+    for (const item of node) {
+      const result = await collectUsedReferences(
+        options,
+        root,
+        item,
+        usedReferences,
+      );
+
+      if (!result.ok) {
+        return result;
+      }
+
+      usedReferences = result.value;
+    }
+    return ok(usedReferences);
+  }
+
+  if (typeof node === 'object') {
+    if (node === null) {
+      return ok(usedReferences);
+    }
+    const keys = Object.keys(node);
+
+    if ('$ref' in node && typeof node.$ref === 'string') {
+      const parseResult = parseReference(node.$ref, options.baseURI);
+
+      if (!parseResult.ok) {
+        return parseResult;
+      }
+
+      if (!equal(parseResult.value.uri, options.baseURI)) {
+        return fail('E_UNSUPPORTED_EXTERNAL_REF', [node.$ref]);
+      }
+
+      const fragment = parseResult.value.fragment;
+
+      if (!fragmentIsPointer(fragment)) {
+        return fail('E_UNSUPPORTED_FRAGMENT', [node.$ref]);
+      }
+
+      const ref = stringifyReference(parseResult.value);
+
+      const lookupResult = get(root, fragment);
+
+      if (!lookupResult.ok) {
+        return lookupResult;
+      }
+
+      if (!usedReferences.includes(ref)) {
+        const referencedNode = lookupResult.value;
+
+        usedReferences.push(ref);
+
+        const result = await collectUsedReferences(
+          options,
+          root,
+          referencedNode,
+          usedReferences,
+        );
+
+        if (!result.ok) {
+          return result;
+        }
+
+        usedReferences = result.value;
+      }
+    }
+
+    for (const key of keys) {
+      if (key === '$ref') {
+        continue;
+      }
+      const result = await collectUsedReferences(
+        options,
+        root,
+        node[key] ?? null,
+        usedReferences,
+      );
+
+      if (!result.ok) {
+        return result;
+      }
+
+      usedReferences = result.value;
+    }
+    return ok(usedReferences);
+  }
+
+  return ok(usedReferences);
+}
