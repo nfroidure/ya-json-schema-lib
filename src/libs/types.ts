@@ -19,6 +19,6 @@ declare module 'yerror' {
     E_UNSUPPORTED_FRAGMENT: [ref: string];
 
     /** Thrown when a circular ref exists */
-    E_CIRCULAR_REF: [ref: string];
+    E_CIRCULAR_REF: [ref: string, visited: string[]];
   }
 }

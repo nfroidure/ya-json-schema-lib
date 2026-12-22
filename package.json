@@ -65,9 +65,9 @@
   "dependencies": {
     "fast-uri": "^4.2.4",
     "type-fest": "^6.0.3",
-    "ya-json-pointer": "^1.0.1",
+    "ya-json-pointer": "^1.0.3",
     "ya-json-schema-types": "^2.0.3",
-    "yerror": "^11.0.0",
+    "yerror": "^11.1.0",
     "zresult": "^1.1.0"
   },
   "devDependencies": {
@@ -81,7 +81,7 @@
     "conventional-changelog-conventionalcommits": "^10.4.3",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
-    "eslint-plugin-jest": "^29.18.2",
+    "eslint-plugin-jest": "^29.18.3",
     "eslint-plugin-prettier": "^5.5.7",
     "jest": "^30.5.2",
     "metapak": "^7.1.1",
@@ -89,7 +89,7 @@
     "prettier": "^3.10.3",
     "rimraf": "^6.1.6",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.76.0"
+    "typescript-eslint": "^8.77.0"
   },
   "contributors": [],
   "engines": {

@@ -21,7 +21,7 @@ export function parseReference(
 
     return ok({ uri: absoluteURI, fragment });
   } catch (err) {
-    return failWith(YError.wrap(err as Error, 'E_BAD_REF_URI', [ref]));
+    return failWith(YError.wrap(err, 'E_BAD_REF_URI', [ref]));
   }
 }
 

@@ -69,7 +69,7 @@ export async function dereference(
 
       if (parentsReferences.includes(ref)) {
         if (options.circular === 'error') {
-          return fail('E_CIRCULAR_REF', [ref]);
+          return fail('E_CIRCULAR_REF', [ref, parentsReferences]);
         }
         preserveCircularReference = options.circular === 'ignore';
       } else {
@@ -91,12 +91,10 @@ export async function dereference(
 
         const referencedObject = lookupResult.value;
 
-        const result = await dereference(
-          options,
-          root,
-          referencedObject,
-          [...parentsReferences, ref],
-        );
+        const result = await dereference(options, root, referencedObject, [
+          ...parentsReferences,
+          ref,
+        ]);
 
         if (!result.ok) {
           return result;
