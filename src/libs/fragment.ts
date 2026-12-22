@@ -4,5 +4,5 @@ import { type JsonSchemaFragment } from './types.js';
 export function fragmentIsPointer(
   fragment: JsonSchemaFragment,
 ): fragment is JsonPointer {
-  return fragment.startsWith('/');
+  return fragment === '' || fragment.startsWith('/');
 }
