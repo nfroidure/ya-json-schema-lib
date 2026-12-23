@@ -1,3 +1,9 @@
+## [1.0.3](https://github.com/nfroidure/ya-json-schema-lib/compare/v1.0.2...v1.0.3) (2026-12-23)
+
+### Bug Fixes
+
+* fix imports for old module ([1c68187](https://github.com/nfroidure/ya-json-schema-lib/commit/1c681878395b90e18d7c4ae7fdd1838a2cc8e473))
+
 ## [1.0.2](https://github.com/nfroidure/ya-json-schema-lib/compare/v1.0.1...v1.0.2) (2026-12-22)
 
 ### Bug Fixes
