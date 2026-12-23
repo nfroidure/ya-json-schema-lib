@@ -3,8 +3,12 @@ import { parseReference, stringifyReference } from './reference.js';
 import { get } from 'ya-json-pointer';
 import { fragmentIsPointer } from './fragment.js';
 import { fail, ok, type Result } from 'zresult';
-import { equal } from 'fast-uri';
 import { YError } from 'yerror';
+import fastURI from 'fast-uri';
+
+// Required since Fast URI is still CommonJS...
+// See https://github.com/fastify/fast-uri/issues/246
+const { equal } = fastURI;
 
 /** Dereference all $ref */
 export async function dereference(

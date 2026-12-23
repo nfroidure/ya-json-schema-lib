@@ -3,11 +3,15 @@ import {
   type JsonSchemaReference,
   type ParsedJsonSchemaReference,
 } from './types.js';
-import { equal, resolve } from 'fast-uri';
 import { YError } from 'yerror';
 import { type JsonValue } from 'type-fest';
 import { get } from 'ya-json-pointer';
 import { fragmentIsPointer } from './fragment.js';
+import fastURI from 'fast-uri';
+
+// Required since Fast URI is still CommonJS...
+// See https://github.com/fastify/fast-uri/issues/246
+const { equal, resolve } = fastURI;
 
 export function parseReference(
   ref: JsonSchemaReference,
