@@ -9,6 +9,22 @@ import { get } from 'ya-json-pointer';
 import { fragmentIsPointer } from './fragment.js';
 import fastURI from 'fast-uri';
 
+export interface JsonSchemaReferenceErrorRegistry {
+  /** Thrown when a ref is made of a bad URI */
+  E_BAD_REF_URI: [ref: string];
+
+  /** Thrown when a ref is external URI */
+  E_UNSUPPORTED_EXTERNAL_REF: [ref: string];
+
+  /** Thrown when a ref has non JSON pointer fragment */
+  E_UNSUPPORTED_FRAGMENT: [ref: string];
+}
+
+declare module 'yerror' {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface YErrorRegistry extends JsonSchemaReferenceErrorRegistry {}
+}
+
 // Required since Fast URI is still CommonJS...
 // See https://github.com/fastify/fast-uri/issues/246
 const { equal, resolve } = fastURI;

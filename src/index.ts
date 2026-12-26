@@ -1,10 +1,12 @@
-export type * from './libs/types.js';
-export * from './libs/types.js';
-export type * from './libs/reference.js';
-export * from './libs/reference.js';
-export type * from './libs/dereference.js';
-export * from './libs/dereference.js';
 export type * from './libs/cleanup.js';
 export * from './libs/cleanup.js';
+export type * from './libs/dereference.js';
+export * from './libs/dereference.js';
+export type * from './libs/errors.js';
+export * from './libs/errors.js';
 export type * from './libs/fragment.js';
 export * from './libs/fragment.js';
+export type * from './libs/reference.js';
+export * from './libs/reference.js';
+export type * from './libs/types.js';
+export * from './libs/types.js';

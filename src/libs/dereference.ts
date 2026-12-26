@@ -6,6 +6,16 @@ import { fail, ok, type Result } from 'zresult';
 import { YError } from 'yerror';
 import fastURI from 'fast-uri';
 
+export interface JsonSchemaDereferenceErrorRegistry {
+  /** Thrown when a circular ref exists */
+  E_CIRCULAR_REF: [ref: string, visited: string[]];
+}
+
+declare module 'yerror' {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface YErrorRegistry extends JsonSchemaDereferenceErrorRegistry {}
+}
+
 // Required since Fast URI is still CommonJS...
 // See https://github.com/fastify/fast-uri/issues/246
 const { equal } = fastURI;
