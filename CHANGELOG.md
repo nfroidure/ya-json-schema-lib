@@ -1,3 +1,9 @@
+## [1.1.0](https://github.com/nfroidure/ya-json-schema-lib/compare/v1.0.4...v1.1.0) (2026-12-26)
+
+### Features
+
+* **types:** better error registry management ([47b36f5](https://github.com/nfroidure/ya-json-schema-lib/commit/47b36f5cfdc2225e81fe4731393f5aa666116bfb))
+
 ## [1.0.4](https://github.com/nfroidure/ya-json-schema-lib/compare/v1.0.3...v1.0.4) (2026-12-26)
 
 ## [1.0.3](https://github.com/nfroidure/ya-json-schema-lib/compare/v1.0.2...v1.0.3) (2026-12-23)
