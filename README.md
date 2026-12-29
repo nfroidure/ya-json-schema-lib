@@ -60,7 +60,7 @@ Choose how circular references are handled with `circular`:
 
 - `'error'` returns an `E_CIRCULAR_REF` error.
 - `'ignore'` preserves the circular `$ref` (the default).
-- `'remove'` drops the circular `$ref` while keeping its sibling properties.
+- `schema` replace the circular `$ref` by the provided schema.
 
 ## Remove Unused Definitions
 

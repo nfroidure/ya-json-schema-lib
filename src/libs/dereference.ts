@@ -5,6 +5,7 @@ import { fragmentIsPointer } from './fragment.js';
 import { fail, ok, type Result } from 'zresult';
 import { YError } from 'yerror';
 import fastURI from 'fast-uri';
+import { JSONSchema } from 'ya-json-schema-types';
 
 export interface JsonSchemaDereferenceErrorRegistry {
   /** Thrown when a circular ref exists */
@@ -24,7 +25,7 @@ const { equal } = fastURI;
 export async function dereference(
   options: {
     baseURI: string;
-    circular: 'error' | 'ignore' | 'remove';
+    circular: 'error' | 'ignore' | JSONSchema;
   } = { circular: 'ignore', baseURI: 'urn:unknown' },
   root: JsonValue,
   node: JsonValue = root,
@@ -69,10 +70,12 @@ export async function dereference(
       return ok(node);
     }
 
-    let newNode: JsonObject = {};
+    const nodeHasRef = '$ref' in node && typeof node.$ref === 'string';
+    let dereferencedNode: JsonValue | undefined = undefined;
     let preserveCircularReference = false;
 
-    if ('$ref' in node && typeof node.$ref === 'string') {
+    // Second check is just here for type checking
+    if (nodeHasRef && typeof node.$ref === 'string') {
       const parseResult = parseReference(node.$ref, options.baseURI);
 
       if (!parseResult.ok) {
@@ -84,8 +87,11 @@ export async function dereference(
       if (parentsReferences.includes(ref)) {
         if (options.circular === 'error') {
           return fail('E_CIRCULAR_REF', [ref, parentsReferences]);
+        } else if (options.circular === 'ignore') {
+          preserveCircularReference = true;
+        } else {
+          dereferencedNode = options.circular as JsonValue;
         }
-        preserveCircularReference = options.circular === 'ignore';
       } else {
         if (!equal(parseResult.value.uri, options.baseURI)) {
           return fail('E_UNSUPPORTED_EXTERNAL_REF', [node.$ref]);
@@ -114,18 +120,29 @@ export async function dereference(
           return result;
         }
 
-        const dereferencedNode = result.value;
-
-        if (dereferencedNode === null) {
-          return ok(dereferencedNode);
-        } else if (dereferencedNode instanceof Array) {
-          return ok(dereferencedNode);
-        } else if (typeof dereferencedNode === 'object') {
-          newNode = dereferencedNode;
-        } else {
-          return ok(dereferencedNode);
-        }
+        dereferencedNode = result.value;
       }
+    }
+
+    // This is not supposed to happen
+    if (
+      typeof dereferencedNode === 'undefined' &&
+      nodeHasRef &&
+      !preserveCircularReference
+    ) {
+      throw new YError('E_UNEXPECTED_ERROR');
+    }
+
+    let newNode: JsonObject = {};
+
+    if (dereferencedNode === null) {
+      return ok(dereferencedNode);
+    } else if (dereferencedNode instanceof Array) {
+      return ok(dereferencedNode);
+    } else if (typeof dereferencedNode === 'object') {
+      newNode = dereferencedNode;
+    } else if (typeof dereferencedNode !== 'undefined') {
+      return ok(dereferencedNode);
     }
 
     const keys = Object.keys(node);
@@ -150,5 +167,6 @@ export async function dereference(
     return ok(newNode);
   }
 
-  return node;
+  // This is not supposed to happen
+  throw new YError('E_UNEXPECTED_ERROR');
 }

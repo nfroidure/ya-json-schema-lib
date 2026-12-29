@@ -1,12 +1,13 @@
 import { describe, expect, test } from '@jest/globals';
 import { unwrap } from 'zresult';
 import { dereference } from './dereference.js';
+import { type JSONSchema } from 'ya-json-schema-types';
 
 const baseURI = 'urn:test:schema';
 
 async function dereferenceValue(
   root: Parameters<typeof dereference>[1],
-  circular: 'error' | 'ignore' | 'remove' = 'ignore',
+  circular: 'error' | 'ignore' | JSONSchema = 'ignore',
 ) {
   return dereference({ baseURI, circular }, root);
 }
@@ -121,10 +122,7 @@ describe('dereference', () => {
 
   test('should fail on circular references in error mode', async () => {
     const root = { node: { $ref: '#/node' } };
-    const result = await dereference(
-      { baseURI, circular: 'error' },
-      root,
-    );
+    const result = await dereference({ baseURI, circular: 'error' }, root);
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
@@ -138,11 +136,19 @@ describe('dereference', () => {
     expect(unwrap(await dereferenceValue(root, 'ignore'))).toEqual(root);
   });
 
-  test('should remove $ref from circular references in remove mode', async () => {
+  test('should replace $ref of circular references by given schema', async () => {
     const root = { node: { $ref: '#/node', description: 'self' } };
 
-    expect(unwrap(await dereferenceValue(root, 'remove'))).toEqual({
-      node: { description: 'self' },
+    expect(unwrap(await dereferenceValue(root, false))).toEqual({
+      node: false,
+    });
+  });
+
+  test('should replace $ref of circular references by composing object schemas', async () => {
+    const root = { node: { $ref: '#/node', description: 'self' } };
+
+    expect(unwrap(await dereferenceValue(root, { type: 'object' }))).toEqual({
+      node: { description: 'self', type: 'object' },
     });
   });
 
