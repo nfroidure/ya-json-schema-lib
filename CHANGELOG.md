@@ -1,3 +1,9 @@
+## [1.1.1](https://github.com/nfroidure/ya-json-schema-lib/compare/v1.1.0...v1.1.1) (2026-12-29)
+
+### Bug Fixes
+
+* **dereference:** fix circular schemas replacement ([49335c9](https://github.com/nfroidure/ya-json-schema-lib/commit/49335c9145ee546d032afa8ac325c40cbf6b0151))
+
 ## [1.1.0](https://github.com/nfroidure/ya-json-schema-lib/compare/v1.0.4...v1.1.0) (2026-12-26)
 
 ### Features
