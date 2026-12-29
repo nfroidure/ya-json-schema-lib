@@ -1,3 +1,9 @@
+## [1.2.0](https://github.com/nfroidure/ya-json-schema-lib/compare/v1.1.1...v1.2.0) (2026-12-29)
+
+### Features
+
+* **errors:** detect bad json values ([849e21e](https://github.com/nfroidure/ya-json-schema-lib/commit/849e21e2024d77cf3d638b51be09450d47b9b89c))
+
 ## [1.1.1](https://github.com/nfroidure/ya-json-schema-lib/compare/v1.1.0...v1.1.1) (2026-12-29)
 
 ### Bug Fixes
