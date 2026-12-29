@@ -2,6 +2,7 @@ import { describe, expect, test } from '@jest/globals';
 import { unwrap } from 'zresult';
 import { dereference } from './dereference.js';
 import { type JSONSchema } from 'ya-json-schema-types';
+import { JsonValue } from 'type-fest';
 
 const baseURI = 'urn:test:schema';
 
@@ -32,6 +33,21 @@ describe('dereference', () => {
       definition: { type: 'string' },
       values: [{ type: 'string' }, 1, false, null],
     });
+  });
+
+  test('should avoid to threat an undefined property value as a JSON value', async () => {
+    const root = {
+      definition: { type: 'string', description: undefined },
+      values: [{ $ref: '#/definition' }, 1, false, null],
+    };
+
+    expect(await dereferenceValue(root as unknown as JsonValue))
+      .toMatchInlineSnapshot(`
+     {
+       "error": [YError: E_BAD_JSON_VALUE ([null]): E_BAD_JSON_VALUE],
+       "ok": false,
+     }
+    `);
   });
 
   test('should dereference an object and merge sibling properties', async () => {

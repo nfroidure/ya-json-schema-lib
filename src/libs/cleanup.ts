@@ -1,6 +1,6 @@
 import { type JsonValue } from 'type-fest';
 import { collectUsedReferences, stringifyReference } from './reference.js';
-import { ok, type Result, unwrap } from 'zresult';
+import { fail, ok, type Result, unwrap } from 'zresult';
 import { YError } from 'yerror';
 import {
   get,
@@ -29,8 +29,18 @@ export async function cleanup(
     | YError<'E_JSON_POINTER_BAD_TOKEN'>
     | YError<'E_JSON_POINTER_INVALID'>
     | YError<'E_JSON_POINTER_QUERY_FAILURE'>
+    | YError<'E_BAD_JSON_VALUE'>
   >
 > {
+  if (
+    typeof root === 'undefined' ||
+    typeof root === 'function' ||
+    typeof root === 'symbol' ||
+    typeof root === 'bigint'
+  ) {
+    return fail('E_BAD_JSON_VALUE', [root]);
+  }
+
   root = JSON.parse(JSON.stringify(root));
 
   const result = await collectUsedReferences(options, root, node);

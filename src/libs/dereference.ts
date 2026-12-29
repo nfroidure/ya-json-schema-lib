@@ -5,7 +5,7 @@ import { fragmentIsPointer } from './fragment.js';
 import { fail, ok, type Result } from 'zresult';
 import { YError } from 'yerror';
 import fastURI from 'fast-uri';
-import { JSONSchema } from 'ya-json-schema-types';
+import { type JSONSchema } from 'ya-json-schema-types';
 
 export interface JsonSchemaDereferenceErrorRegistry {
   /** Thrown when a circular ref exists */
@@ -17,31 +17,60 @@ declare module 'yerror' {
   interface YErrorRegistry extends JsonSchemaDereferenceErrorRegistry {}
 }
 
+export type DereferenceResult = Result<
+  JsonValue,
+  | YError<'E_BAD_REF_URI'>
+  | YError<'E_UNSUPPORTED_FRAGMENT'>
+  | YError<'E_UNSUPPORTED_EXTERNAL_REF'>
+  | YError<'E_JSON_POINTER_BAD_TOKEN'>
+  | YError<'E_JSON_POINTER_INVALID'>
+  | YError<'E_CIRCULAR_REF'>
+  | YError<'E_JSON_POINTER_QUERY_FAILURE'>
+  | YError<'E_BAD_JSON_VALUE'>
+>;
+
+export interface DereferenceOptions {
+  baseURI: string;
+  circular: 'error' | 'ignore' | JSONSchema;
+}
+
 // Required since Fast URI is still CommonJS...
 // See https://github.com/fastify/fast-uri/issues/246
 const { equal } = fastURI;
 
 /** Dereference all $ref */
 export async function dereference(
-  options: {
-    baseURI: string;
-    circular: 'error' | 'ignore' | JSONSchema;
-  } = { circular: 'ignore', baseURI: 'urn:unknown' },
+  options: DereferenceOptions = { circular: 'ignore', baseURI: 'urn:unknown' },
   root: JsonValue,
-  node: JsonValue = root,
-  parentsReferences: string[] = [],
-): Promise<
-  Result<
-    JsonValue,
-    | YError<'E_BAD_REF_URI'>
-    | YError<'E_UNSUPPORTED_FRAGMENT'>
-    | YError<'E_UNSUPPORTED_EXTERNAL_REF'>
-    | YError<'E_JSON_POINTER_BAD_TOKEN'>
-    | YError<'E_JSON_POINTER_INVALID'>
-    | YError<'E_CIRCULAR_REF'>
-    | YError<'E_JSON_POINTER_QUERY_FAILURE'>
-  >
-> {
+  node?: JsonValue,
+): Promise<DereferenceResult> {
+  if (
+    typeof root === 'undefined' ||
+    typeof root === 'function' ||
+    typeof root === 'symbol' ||
+    typeof root === 'bigint'
+  ) {
+    return fail('E_BAD_JSON_VALUE', [root]);
+  }
+
+  return await _dereference(options, root, node ?? root, []);
+}
+
+async function _dereference(
+  options: DereferenceOptions,
+  root: JsonValue,
+  node: JsonValue,
+  parentsReferences: string[],
+): Promise<DereferenceResult> {
+  if (
+    typeof node === 'undefined' ||
+    typeof node === 'function' ||
+    typeof node === 'symbol' ||
+    typeof node === 'bigint'
+  ) {
+    return fail('E_BAD_JSON_VALUE', [node]);
+  }
+
   if (
     typeof node === 'boolean' ||
     typeof node === 'string' ||
@@ -54,7 +83,7 @@ export async function dereference(
     const newNode = [];
 
     for (const item of node) {
-      const result = await dereference(options, root, item, parentsReferences);
+      const result = await _dereference(options, root, item, parentsReferences);
 
       if (!result.ok) {
         return result;
@@ -65,108 +94,95 @@ export async function dereference(
     return ok(newNode);
   }
 
-  if (typeof node === 'object') {
-    if (node === null) {
-      return ok(node);
+  if (node === null) {
+    return ok(node);
+  }
+
+  const nodeHasRef = '$ref' in node && typeof node.$ref === 'string';
+  let dereferencedNode: JsonValue | undefined = undefined;
+  let preserveCircularReference = false;
+
+  // Second check is just here for type checking
+  if (nodeHasRef && typeof node.$ref === 'string') {
+    const parseResult = parseReference(node.$ref, options.baseURI);
+
+    if (!parseResult.ok) {
+      return parseResult;
     }
 
-    const nodeHasRef = '$ref' in node && typeof node.$ref === 'string';
-    let dereferencedNode: JsonValue | undefined = undefined;
-    let preserveCircularReference = false;
+    const ref = stringifyReference(parseResult.value);
 
-    // Second check is just here for type checking
-    if (nodeHasRef && typeof node.$ref === 'string') {
-      const parseResult = parseReference(node.$ref, options.baseURI);
-
-      if (!parseResult.ok) {
-        return parseResult;
-      }
-
-      const ref = stringifyReference(parseResult.value);
-
-      if (parentsReferences.includes(ref)) {
-        if (options.circular === 'error') {
-          return fail('E_CIRCULAR_REF', [ref, parentsReferences]);
-        } else if (options.circular === 'ignore') {
-          preserveCircularReference = true;
-        } else {
-          dereferencedNode = options.circular as JsonValue;
-        }
+    if (parentsReferences.includes(ref)) {
+      if (options.circular === 'error') {
+        return fail('E_CIRCULAR_REF', [ref, parentsReferences]);
+      } else if (options.circular === 'ignore') {
+        preserveCircularReference = true;
       } else {
-        if (!equal(parseResult.value.uri, options.baseURI)) {
-          return fail('E_UNSUPPORTED_EXTERNAL_REF', [node.$ref]);
-        }
-
-        const fragment = parseResult.value.fragment;
-
-        if (!fragmentIsPointer(fragment)) {
-          return fail('E_UNSUPPORTED_FRAGMENT', [node.$ref]);
-        }
-
-        const lookupResult = get(root, fragment);
-
-        if (!lookupResult.ok) {
-          return lookupResult;
-        }
-
-        const referencedObject = lookupResult.value;
-
-        const result = await dereference(options, root, referencedObject, [
-          ...parentsReferences,
-          ref,
-        ]);
-
-        if (!result.ok) {
-          return result;
-        }
-
-        dereferencedNode = result.value;
+        dereferencedNode = options.circular as JsonValue;
       }
-    }
-
-    // This is not supposed to happen
-    if (
-      typeof dereferencedNode === 'undefined' &&
-      nodeHasRef &&
-      !preserveCircularReference
-    ) {
-      throw new YError('E_UNEXPECTED_ERROR');
-    }
-
-    let newNode: JsonObject = {};
-
-    if (dereferencedNode === null) {
-      return ok(dereferencedNode);
-    } else if (dereferencedNode instanceof Array) {
-      return ok(dereferencedNode);
-    } else if (typeof dereferencedNode === 'object') {
-      newNode = dereferencedNode;
-    } else if (typeof dereferencedNode !== 'undefined') {
-      return ok(dereferencedNode);
-    }
-
-    const keys = Object.keys(node);
-
-    for (const key of keys) {
-      if (key === '$ref' && !preserveCircularReference) {
-        continue;
+    } else {
+      if (!equal(parseResult.value.uri, options.baseURI)) {
+        return fail('E_UNSUPPORTED_EXTERNAL_REF', [node.$ref]);
       }
 
-      const result = await dereference(
-        options,
-        root,
-        node[key] ?? null,
-        parentsReferences,
-      );
+      const fragment = parseResult.value.fragment;
+
+      if (!fragmentIsPointer(fragment)) {
+        return fail('E_UNSUPPORTED_FRAGMENT', [node.$ref]);
+      }
+
+      const lookupResult = get(root, fragment);
+
+      if (!lookupResult.ok) {
+        return lookupResult;
+      }
+
+      const referencedObject = lookupResult.value;
+
+      const result = await _dereference(options, root, referencedObject, [
+        ...parentsReferences,
+        ref,
+      ]);
 
       if (!result.ok) {
         return result;
       }
-      newNode[key] = result.value;
+
+      dereferencedNode = result.value;
     }
-    return ok(newNode);
   }
 
-  // This is not supposed to happen
-  throw new YError('E_UNEXPECTED_ERROR');
+  let newNode: JsonObject = {};
+
+  if (dereferencedNode === null) {
+    return ok(dereferencedNode);
+  } else if (dereferencedNode instanceof Array) {
+    return ok(dereferencedNode);
+  } else if (typeof dereferencedNode === 'object') {
+    newNode = dereferencedNode;
+  } else if (typeof dereferencedNode !== 'undefined') {
+    return ok(dereferencedNode);
+  }
+
+  const keys = Object.keys(node);
+
+  for (const key of keys) {
+    if (key === '$ref' && !preserveCircularReference) {
+      continue;
+    }
+
+    const result = await _dereference(
+      options,
+      root,
+      node[key],
+      parentsReferences,
+    );
+
+    if (!result.ok) {
+      return result;
+    }
+
+    newNode[key] = result.value;
+  }
+  return ok(newNode);
 }
