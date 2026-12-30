@@ -1,3 +1,9 @@
+## [1.3.0](https://github.com/nfroidure/ya-json-schema-lib/compare/v1.2.0...v1.3.0) (2026-12-30)
+
+### Features
+
+* allow circular depth ([a3e2f5f](https://github.com/nfroidure/ya-json-schema-lib/commit/a3e2f5feb62bc5ecfbdf22e95c7188a3516b7aa9))
+
 ## [1.2.0](https://github.com/nfroidure/ya-json-schema-lib/compare/v1.1.1...v1.2.0) (2026-12-29)
 
 ### Features
