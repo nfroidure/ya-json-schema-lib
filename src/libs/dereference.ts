@@ -10,6 +10,9 @@ import { type JSONSchema } from 'ya-json-schema-types';
 export interface JsonSchemaDereferenceErrorRegistry {
   /** Thrown when a circular ref exists */
   E_CIRCULAR_REF: [ref: string, visited: string[]];
+
+  /** Thrown when a circular depth is not finite or less than 1 */
+  E_BAD_DEREFERENCE_CIRCULAR_OPTION: [depth: number];
 }
 
 declare module 'yerror' {
@@ -19,6 +22,7 @@ declare module 'yerror' {
 
 export type DereferenceResult = Result<
   JsonValue,
+  | YError<'E_BAD_DEREFERENCE_CIRCULAR_OPTION'>
   | YError<'E_BAD_REF_URI'>
   | YError<'E_UNSUPPORTED_FRAGMENT'>
   | YError<'E_UNSUPPORTED_EXTERNAL_REF'>
@@ -31,19 +35,34 @@ export type DereferenceResult = Result<
 
 export interface DereferenceOptions {
   baseURI: string;
-  circular: 'error' | 'ignore' | JSONSchema;
+  circular: 'error' | 'ignore' | JSONSchema | number;
 }
 
 // Required since Fast URI is still CommonJS...
 // See https://github.com/fastify/fast-uri/issues/246
 const { equal } = fastURI;
 
-/** Dereference all $ref */
+/** Dereference all $ref
+ * Note that using this function with circular to something
+ *  else that 'ignore' or 'error' on JSONSchema leads to
+ *  security issues since the original schema ain't
+ *  validated safely. You should only use it for bloated
+ *  clients / tools that doesn't support recursivity
+ *  and never trust data validated with those schemas.
+ */
 export async function dereference(
   options: DereferenceOptions = { circular: 'ignore', baseURI: 'urn:unknown' },
   root: JsonValue,
   node?: JsonValue,
 ): Promise<DereferenceResult> {
+  if (
+    typeof options.circular === 'number' &&
+    (options.circular < 1 ||
+      !Number.isInteger(options.circular) ||
+      !Number.isFinite(options.circular))
+  ) {
+    return fail('E_BAD_DEREFERENCE_CIRCULAR_OPTION', [options.circular]);
+  }
   if (
     typeof root === 'undefined' ||
     typeof root === 'function' ||
@@ -111,12 +130,19 @@ async function _dereference(
     }
 
     const ref = stringifyReference(parseResult.value);
+    const shouldEndCircularLoop =
+      parentsReferences.includes(ref) &&
+      (typeof options.circular !== 'number' ||
+        parentsReferences.filter((aRef) => aRef === ref).length >=
+          options.circular);
 
-    if (parentsReferences.includes(ref)) {
+    if (shouldEndCircularLoop) {
       if (options.circular === 'error') {
         return fail('E_CIRCULAR_REF', [ref, parentsReferences]);
       } else if (options.circular === 'ignore') {
         preserveCircularReference = true;
+      } else if (typeof options.circular === 'number') {
+        dereferencedNode = true;
       } else {
         dereferencedNode = options.circular as JsonValue;
       }
