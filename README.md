@@ -61,6 +61,7 @@ Choose how circular references are handled with `circular`:
 - `'error'` returns an `E_CIRCULAR_REF` error.
 - `'ignore'` preserves the circular `$ref` (the default).
 - `schema` replace the circular `$ref` by the provided schema.
+- `n` replace the circular `$ref` after n occurences.
 
 ## Remove Unused Definitions
 

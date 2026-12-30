@@ -1,14 +1,13 @@
 import { describe, expect, test } from '@jest/globals';
 import { unwrap } from 'zresult';
-import { dereference } from './dereference.js';
-import { type JSONSchema } from 'ya-json-schema-types';
-import { JsonValue } from 'type-fest';
+import { dereference, type DereferenceOptions } from './dereference.js';
+import { type JsonValue } from 'type-fest';
 
 const baseURI = 'urn:test:schema';
 
 async function dereferenceValue(
   root: Parameters<typeof dereference>[1],
-  circular: 'error' | 'ignore' | JSONSchema = 'ignore',
+  circular: DereferenceOptions['circular'] = 'ignore',
 ) {
   return dereference({ baseURI, circular }, root);
 }
@@ -144,6 +143,253 @@ describe('dereference', () => {
     if (!result.ok) {
       expect(result.error.code).toBe('E_CIRCULAR_REF');
     }
+  });
+
+  test('should repeat circular references in depth mode', async () => {
+    const root = {
+      leaf: {
+        value: '$value',
+      },
+      node: { oneOf: [{ $ref: '#/branch' }, { $ref: '#/leaf' }] },
+      branch: {
+        leftNode: { $ref: '#/node' },
+        rightNode: { $ref: '#/node' },
+      },
+    };
+
+    expect(unwrap(await dereferenceValue(root, 2))).toMatchInlineSnapshot(`
+     {
+       "branch": {
+         "leftNode": {
+           "oneOf": [
+             {
+               "leftNode": {
+                 "oneOf": [
+                   {
+                     "leftNode": true,
+                     "rightNode": true,
+                   },
+                   {
+                     "value": "$value",
+                   },
+                 ],
+               },
+               "rightNode": {
+                 "oneOf": [
+                   {
+                     "leftNode": true,
+                     "rightNode": true,
+                   },
+                   {
+                     "value": "$value",
+                   },
+                 ],
+               },
+             },
+             {
+               "value": "$value",
+             },
+           ],
+         },
+         "rightNode": {
+           "oneOf": [
+             {
+               "leftNode": {
+                 "oneOf": [
+                   {
+                     "leftNode": true,
+                     "rightNode": true,
+                   },
+                   {
+                     "value": "$value",
+                   },
+                 ],
+               },
+               "rightNode": {
+                 "oneOf": [
+                   {
+                     "leftNode": true,
+                     "rightNode": true,
+                   },
+                   {
+                     "value": "$value",
+                   },
+                 ],
+               },
+             },
+             {
+               "value": "$value",
+             },
+           ],
+         },
+       },
+       "leaf": {
+         "value": "$value",
+       },
+       "node": {
+         "oneOf": [
+           {
+             "leftNode": {
+               "oneOf": [
+                 {
+                   "leftNode": {
+                     "oneOf": [
+                       true,
+                       {
+                         "value": "$value",
+                       },
+                     ],
+                   },
+                   "rightNode": {
+                     "oneOf": [
+                       true,
+                       {
+                         "value": "$value",
+                       },
+                     ],
+                   },
+                 },
+                 {
+                   "value": "$value",
+                 },
+               ],
+             },
+             "rightNode": {
+               "oneOf": [
+                 {
+                   "leftNode": {
+                     "oneOf": [
+                       true,
+                       {
+                         "value": "$value",
+                       },
+                     ],
+                   },
+                   "rightNode": {
+                     "oneOf": [
+                       true,
+                       {
+                         "value": "$value",
+                       },
+                     ],
+                   },
+                 },
+                 {
+                   "value": "$value",
+                 },
+               ],
+             },
+           },
+           {
+             "value": "$value",
+           },
+         ],
+       },
+     }
+    `);
+  });
+
+  test('should repeat circular references in depth mode (1)', async () => {
+    const root = {
+      leaf: {
+        value: '$value',
+      },
+      node: { oneOf: [{ $ref: '#/branch' }, { $ref: '#/leaf' }] },
+      branch: {
+        leftNode: { $ref: '#/node' },
+        rightNode: { $ref: '#/node' },
+      },
+    };
+
+    expect(unwrap(await dereferenceValue(root, 1))).toMatchInlineSnapshot(`
+     {
+       "branch": {
+         "leftNode": {
+           "oneOf": [
+             {
+               "leftNode": true,
+               "rightNode": true,
+             },
+             {
+               "value": "$value",
+             },
+           ],
+         },
+         "rightNode": {
+           "oneOf": [
+             {
+               "leftNode": true,
+               "rightNode": true,
+             },
+             {
+               "value": "$value",
+             },
+           ],
+         },
+       },
+       "leaf": {
+         "value": "$value",
+       },
+       "node": {
+         "oneOf": [
+           {
+             "leftNode": {
+               "oneOf": [
+                 true,
+                 {
+                   "value": "$value",
+                 },
+               ],
+             },
+             "rightNode": {
+               "oneOf": [
+                 true,
+                 {
+                   "value": "$value",
+                 },
+               ],
+             },
+           },
+           {
+             "value": "$value",
+           },
+         ],
+       },
+     }
+    `);
+  });
+
+  test('should fail with bad depth (0)', async () => {
+    const root = { node: { $ref: '#/node', description: 'self' } };
+
+    expect(await dereferenceValue(root, 0)).toMatchInlineSnapshot(`
+     {
+       "error": [YError: E_BAD_DEREFERENCE_CIRCULAR_OPTION ([0]): E_BAD_DEREFERENCE_CIRCULAR_OPTION],
+       "ok": false,
+     }
+    `);
+  });
+
+  test('should fail with bad depth (Infinity)', async () => {
+    const root = { node: { $ref: '#/node', description: 'self' } };
+
+    expect(await dereferenceValue(root, Infinity)).toMatchInlineSnapshot(`
+     {
+       "error": [YError: E_BAD_DEREFERENCE_CIRCULAR_OPTION ([null]): E_BAD_DEREFERENCE_CIRCULAR_OPTION],
+       "ok": false,
+     }
+    `);
+  });
+
+  test('should fail with bad depth (Float)', async () => {
+    const root = { node: { $ref: '#/node', description: 'self' } };
+
+    expect(await dereferenceValue(root, 1.5)).toMatchInlineSnapshot(`
+     {
+       "error": [YError: E_BAD_DEREFERENCE_CIRCULAR_OPTION ([1.5]): E_BAD_DEREFERENCE_CIRCULAR_OPTION],
+       "ok": false,
+     }
+    `);
   });
 
   test('should preserve circular references in ignore mode', async () => {
